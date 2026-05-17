@@ -1,0 +1,1431 @@
+<!doctype html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="origin-when-cross-origin">
+  <title>WCS Figure Player</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --panel-2: #1f2937;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --accent-2: #0ea5e9;
+      --warn: #fbbf24;
+      --ok: #86efac;
+      --error: #fca5a5;
+      --border: rgba(255,255,255,.12);
+      --shadow: 0 20px 60px rgba(0,0,0,.35);
+      --radius: 20px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top left, #1e3a8a 0, transparent 32rem), var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      padding: 28px clamp(16px, 4vw, 44px) 12px;
+      display: flex;
+      justify-content: space-between;
+      gap: 18px;
+      align-items: end;
+      flex-wrap: wrap;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(1.7rem, 4vw, 3.2rem);
+      line-height: 1;
+      letter-spacing: -.04em;
+    }
+    .subtitle {
+      margin: 8px 0 0;
+      color: var(--muted);
+      max-width: 870px;
+      font-size: .98rem;
+    }
+    .top-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .pill {
+      border: 1px solid var(--border);
+      color: var(--text);
+      text-decoration: none;
+      background: rgba(255,255,255,.06);
+      padding: 9px 13px;
+      border-radius: 999px;
+      font-size: .9rem;
+      white-space: nowrap;
+      font: inherit;
+    }
+    button.pill { cursor: pointer; }
+    button.pill:hover, a.pill:hover { filter: brightness(1.12); border-color: rgba(56,189,248,.45); }
+    button.pill:disabled { opacity: .65; cursor: wait; }
+    .notice {
+      display: none;
+      margin: 8px clamp(16px, 4vw, 44px) 4px;
+      border: 1px solid rgba(251,191,36,.35);
+      background: rgba(251,191,36,.12);
+      color: #fde68a;
+      border-radius: 16px;
+      padding: 14px 16px;
+      line-height: 1.45;
+    }
+    .notice strong { color: #fff7cc; }
+    .notice code {
+      color: #fff;
+      background: rgba(0,0,0,.3);
+      border-radius: 6px;
+      padding: 2px 5px;
+      word-break: break-word;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+      gap: 22px;
+      padding: 16px clamp(16px, 4vw, 44px) 40px;
+      align-items: start;
+    }
+    .player-card, .list-card {
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.04));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      backdrop-filter: blur(8px);
+    }
+    .video-wrap { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #020617; }
+    iframe { width: 100%; height: 100%; border: 0; display: block; }
+    .iframe-help {
+      position: absolute;
+      inset: auto 14px 14px 14px;
+      display: none;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(2,6,23,.82);
+      border-radius: 14px;
+      padding: 10px 12px;
+      color: var(--muted);
+      font-size: .88rem;
+      pointer-events: none;
+    }
+    .now-playing { padding: 18px 20px 20px; border-top: 1px solid var(--border); background: rgba(2,6,23,.24); }
+    .label { color: var(--accent); text-transform: uppercase; letter-spacing: .12em; font-size: .74rem; font-weight: 700; margin-bottom: 6px; }
+    #currentTitle { margin: 0; font-size: clamp(1.25rem, 2vw, 1.8rem); line-height: 1.15; }
+    .meta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; color: var(--muted); font-size: .94rem; }
+    .meta span { border: 1px solid var(--border); border-radius: 999px; padding: 6px 9px; background: rgba(255,255,255,.04); }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    .btn {
+      border: 0;
+      border-radius: 999px;
+      padding: 10px 14px;
+      color: #00111d;
+      background: var(--accent);
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font: inherit;
+    }
+    .btn.secondary { color: var(--text); background: rgba(255,255,255,.08); border: 1px solid var(--border); }
+    .btn:hover { filter: brightness(1.08); }
+    .list-card { position: sticky; top: 18px; max-height: calc(100vh - 36px); display: flex; flex-direction: column; }
+    .list-head { padding: 16px; border-bottom: 1px solid var(--border); background: rgba(2,6,23,.28); }
+    .list-title-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .list-head h2 { margin: 0; font-size: 1.08rem; }
+    .small-refresh {
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 10px;
+      background: rgba(56,189,248,.14);
+      color: var(--text);
+      cursor: pointer;
+      font-size: .83rem;
+      white-space: nowrap;
+    }
+    .small-refresh:disabled { opacity: .6; cursor: wait; }
+    .search {
+      width: 100%;
+      color: var(--text);
+      background: rgba(255,255,255,.08);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 13px;
+      outline: none;
+      font-size: .98rem;
+    }
+    .search:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56,189,248,.16); }
+    .sync-status {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: .82rem;
+      line-height: 1.35;
+    }
+    .sync-status.success { color: var(--ok); }
+    .sync-status.error { color: var(--error); }
+    .sync-status.loading { color: #bae6fd; }
+    .list { overflow: auto; padding: 8px; }
+    .figure-button {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 42px 1fr auto;
+      gap: 10px;
+      align-items: center;
+      text-align: left;
+      color: var(--text);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 14px;
+      padding: 10px;
+      cursor: pointer;
+      font: inherit;
+    }
+    .figure-button:hover { background: rgba(255,255,255,.06); border-color: var(--border); }
+    .figure-button.active { background: rgba(56,189,248,.14); border-color: rgba(56,189,248,.55); }
+    .num { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; font-size: .86rem; }
+    .fig-title { font-weight: 700; line-height: 1.25; }
+    .time { color: var(--muted); font-size: .86rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .empty { color: var(--muted); text-align: center; padding: 26px 12px; }
+    footer { padding: 0 clamp(16px, 4vw, 44px) 32px; color: var(--muted); font-size: .86rem; line-height: 1.45; }
+    footer code { color: var(--text); }
+    @media (max-width: 920px) {
+      main { grid-template-columns: 1fr; }
+      .list-card { position: static; max-height: none; }
+      .list { max-height: 52vh; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>WCS Figure Player</h1>
+      <p class="subtitle">Válassz egy figure-t a jobb oldali listából, és a videó a hozzá tartozó Start másodperctől indul. A lista betöltéskor, majd 60 másodpercenként automatikusan frissül a Google Sheetből; kézzel is frissíthető.</p>
+    </div>
+    <div class="top-actions">
+      <button class="pill" id="topRefreshBtn" type="button">Lista frissítése</button>
+      <a class="pill" href="https://youtu.be/PdQQdZGNJmQ" target="_blank" rel="noopener">Eredeti YouTube-videó</a>
+      <span class="pill" id="counter"></span>
+    </div>
+  </header>
+
+  <div id="envNotice" class="notice">
+    <strong>YouTube 153 javítás:</strong> ezt az oldalt ne közvetlenül <code>file://</code>-ból nyisd meg, mert úgy a YouTube nem kap HTTP Referer fejlécet. Tedd fel webtárhelyre, vagy helyben indíts szervert a fájl mappájában: <code>python -m http.server 8000</code>, majd nyisd meg: <code>http://localhost:8000/</code>.
+  </div>
+
+  <main>
+    <section class="player-card">
+      <div class="video-wrap">
+        <iframe id="player" title="WCS figure video" referrerpolicy="origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="eager"></iframe>
+        <div id="iframeHelp" class="iframe-help">Ha itt 153-as hiba jelenik meg, nyisd meg az oldalt HTTP/HTTPS címről, vagy használd a YouTube gombot lent.</div>
+      </div>
+      <div class="now-playing">
+        <div class="label">Most lejátszva</div>
+        <h2 id="currentTitle">–</h2>
+        <div class="meta">
+          <span id="currentStart">Start: –</span>
+          <span id="currentDuration">Duration: –</span>
+          <span id="currentEnd">End: –</span>
+        </div>
+        <div class="controls">
+          <button class="btn" type="button" id="replayBtn">Újraindítás innen</button>
+          <a class="btn secondary" id="youtubeBtn" href="https://youtu.be/PdQQdZGNJmQ" target="_blank" rel="noopener">Megnyitás YouTube-on</a>
+          <button class="btn secondary" type="button" id="copyBtn">Közvetlen link másolása</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="list-card" aria-label="Figure lista">
+      <div class="list-head">
+        <div class="list-title-row">
+          <h2>Figure lista</h2>
+          <button class="small-refresh" id="refreshBtn" type="button">Frissítés</button>
+        </div>
+        <input id="search" class="search" type="search" placeholder="Keresés figure névre…" autocomplete="off">
+        <div id="syncStatus" class="sync-status">Tartalék lista betöltve. Google Sheet frissítés indul…</div>
+      </div>
+      <div id="list" class="list"></div>
+    </aside>
+  </main>
+
+  <footer>
+    A Google Sheetből csak a <strong>Figure</strong>, <strong>Start</strong> és <strong>Duration</strong> mezőket használja; a D oszlop / Link mező nincs beépítve. Élő frissítéshez a Sheetnek „Anyone with the link / Viewer” elérésűnek kell lennie, és az oldalt HTTP/HTTPS címről érdemes megnyitni.
+  </footer>
+
+<script>
+const VIDEO_ID = "PdQQdZGNJmQ";
+const SHEET_ID = "154M95TDMYEMTPooKq2Y3BARxvGtaN5tGb8r8w9oaDCI";
+const SHEET_NAME = "Munkalap1";
+const AUTO_REFRESH_MS = 60 * 1000;
+const FALLBACK_FIGURES = [
+  {
+    "figure": "Hammer lock + basket wip",
+    "start": 0,
+    "duration": 32,
+    "end": 32,
+    "durationSource": "next-start",
+    "id": "fig-1",
+    "index": 1
+  },
+  {
+    "figure": "Back to Back",
+    "start": 32,
+    "duration": 23,
+    "end": 55,
+    "durationSource": "next-start",
+    "id": "fig-2",
+    "index": 2
+  },
+  {
+    "figure": "Back to Back ronde",
+    "start": 55,
+    "duration": 10,
+    "end": 65,
+    "durationSource": "next-start",
+    "id": "fig-3",
+    "index": 3
+  },
+  {
+    "figure": "Back to Back stamping",
+    "start": 65,
+    "duration": 18,
+    "end": 83,
+    "durationSource": "next-start",
+    "id": "fig-4",
+    "index": 4
+  },
+  {
+    "figure": "Carrot",
+    "start": 83,
+    "duration": 22,
+    "end": 105,
+    "durationSource": "next-start",
+    "id": "fig-5",
+    "index": 5
+  },
+  {
+    "figure": "Shoulder check",
+    "start": 105,
+    "duration": 20,
+    "end": 125,
+    "durationSource": "next-start",
+    "id": "fig-6",
+    "index": 6
+  },
+  {
+    "figure": "Girl show (left side pass)",
+    "start": 125,
+    "duration": 35,
+    "end": 160,
+    "durationSource": "next-start",
+    "id": "fig-7",
+    "index": 7
+  },
+  {
+    "figure": "Extended sugar push",
+    "start": 160,
+    "duration": 37,
+    "end": 197,
+    "durationSource": "next-start",
+    "id": "fig-8",
+    "index": 8
+  },
+  {
+    "figure": "Left side tuck",
+    "start": 197,
+    "duration": 19,
+    "end": 216,
+    "durationSource": "next-start",
+    "id": "fig-9",
+    "index": 9
+  },
+  {
+    "figure": "Walking whip",
+    "start": 216,
+    "duration": 25,
+    "end": 241,
+    "durationSource": "next-start",
+    "id": "fig-10",
+    "index": 10
+  },
+  {
+    "figure": "Sexy whip",
+    "start": 241,
+    "duration": 12,
+    "end": 253,
+    "durationSource": "next-start",
+    "id": "fig-11",
+    "index": 11
+  },
+  {
+    "figure": "Left side tuck after hammer lock and titanic",
+    "start": 253,
+    "duration": 17,
+    "end": 270,
+    "durationSource": "next-start",
+    "id": "fig-12",
+    "index": 12
+  },
+  {
+    "figure": "Rainbow sugar",
+    "start": 270,
+    "duration": 19,
+    "end": 289,
+    "durationSource": "next-start",
+    "id": "fig-13",
+    "index": 13
+  },
+  {
+    "figure": "Basket whip",
+    "start": 289,
+    "duration": 28,
+    "end": 317,
+    "durationSource": "next-start",
+    "id": "fig-14",
+    "index": 14
+  },
+  {
+    "figure": "Show girl",
+    "start": 317,
+    "duration": 13,
+    "end": 330,
+    "durationSource": "next-start",
+    "id": "fig-15",
+    "index": 15
+  },
+  {
+    "figure": "Show girl with production",
+    "start": 330,
+    "duration": 9,
+    "end": 339,
+    "durationSource": "next-start",
+    "id": "fig-16",
+    "index": 16
+  },
+  {
+    "figure": "Tandem",
+    "start": 339,
+    "duration": 8,
+    "end": 347,
+    "durationSource": "next-start",
+    "id": "fig-17",
+    "index": 17
+  },
+  {
+    "figure": "Tandem with inside turn",
+    "start": 347,
+    "duration": 10,
+    "end": 357,
+    "durationSource": "next-start",
+    "id": "fig-18",
+    "index": 18
+  },
+  {
+    "figure": "Under arm cut of strech",
+    "start": 357,
+    "duration": 7,
+    "end": 364,
+    "durationSource": "next-start",
+    "id": "fig-19",
+    "index": 19
+  },
+  {
+    "figure": "Under arm cut of strech after inside",
+    "start": 364,
+    "duration": 17,
+    "end": 381,
+    "durationSource": "next-start",
+    "id": "fig-20",
+    "index": 20
+  },
+  {
+    "figure": "Roll in Roll out",
+    "start": 381,
+    "duration": 15,
+    "end": 396,
+    "durationSource": "next-start",
+    "id": "fig-21",
+    "index": 21
+  },
+  {
+    "figure": "Roll in Roll out with hip catch",
+    "start": 396,
+    "duration": 24,
+    "end": 420,
+    "durationSource": "next-start",
+    "id": "fig-22",
+    "index": 22
+  },
+  {
+    "figure": "Rocket whip with napocska",
+    "start": 420,
+    "duration": 10,
+    "end": 430,
+    "durationSource": "next-start",
+    "id": "fig-23",
+    "index": 23
+  },
+  {
+    "figure": "Rocket whip with 2 hands",
+    "start": 430,
+    "duration": 13,
+    "end": 443,
+    "durationSource": "next-start",
+    "id": "fig-24",
+    "index": 24
+  },
+  {
+    "figure": "Back whip",
+    "start": 443,
+    "duration": 7,
+    "end": 450,
+    "durationSource": "next-start",
+    "id": "fig-25",
+    "index": 25
+  },
+  {
+    "figure": "Back whip outside",
+    "start": 450,
+    "duration": 10,
+    "end": 460,
+    "durationSource": "next-start",
+    "id": "fig-26",
+    "index": 26
+  },
+  {
+    "figure": "Open tuck",
+    "start": 460,
+    "duration": 10,
+    "end": 470,
+    "durationSource": "next-start",
+    "id": "fig-27",
+    "index": 27
+  },
+  {
+    "figure": "Open whip",
+    "start": 470,
+    "duration": 7,
+    "end": 477,
+    "durationSource": "next-start",
+    "id": "fig-28",
+    "index": 28
+  },
+  {
+    "figure": "Open wip with inside turn",
+    "start": 477,
+    "duration": 7,
+    "end": 484,
+    "durationSource": "next-start",
+    "id": "fig-29",
+    "index": 29
+  },
+  {
+    "figure": "Slingshot",
+    "start": 484,
+    "duration": 11,
+    "end": 495,
+    "durationSource": "next-start",
+    "id": "fig-30",
+    "index": 30
+  },
+  {
+    "figure": "Tandem",
+    "start": 495,
+    "duration": 5,
+    "end": 500,
+    "durationSource": "next-start",
+    "id": "fig-31",
+    "index": 31
+  },
+  {
+    "figure": "Tandem with inside turn",
+    "start": 500,
+    "duration": 35,
+    "end": 535,
+    "durationSource": "next-start",
+    "id": "fig-32",
+    "index": 32
+  },
+  {
+    "figure": "Back flip with tandem",
+    "start": 535,
+    "duration": 123,
+    "end": 658,
+    "durationSource": "next-start",
+    "id": "fig-33",
+    "index": 33
+  },
+  {
+    "figure": "Roll in with stop",
+    "start": 658,
+    "duration": 5,
+    "end": 663,
+    "durationSource": "next-start",
+    "id": "fig-34",
+    "index": 34
+  },
+  {
+    "figure": "Rocket wip with ocho (shoulder)",
+    "start": 663,
+    "duration": 14,
+    "end": 677,
+    "durationSource": "next-start",
+    "id": "fig-35",
+    "index": 35
+  },
+  {
+    "figure": "Rocket wip with ocho (2 hands on the hip)",
+    "start": 677,
+    "duration": 28,
+    "end": 705,
+    "durationSource": "next-start",
+    "id": "fig-36",
+    "index": 36
+  },
+  {
+    "figure": "Rocket wip with tandem (hip catch)",
+    "start": 705,
+    "duration": 28,
+    "end": 733,
+    "durationSource": "next-start",
+    "id": "fig-37",
+    "index": 37
+  },
+  {
+    "figure": "Barell",
+    "start": 733,
+    "duration": 14,
+    "end": 747,
+    "durationSource": "next-start",
+    "id": "fig-38",
+    "index": 38
+  },
+  {
+    "figure": "Back sugar push",
+    "start": 747,
+    "duration": 30,
+    "end": 777,
+    "durationSource": "next-start",
+    "id": "fig-39",
+    "index": 39
+  },
+  {
+    "figure": "Anti hello turn",
+    "start": 777,
+    "duration": 8,
+    "end": 785,
+    "durationSource": "next-start",
+    "id": "fig-40",
+    "index": 40
+  },
+  {
+    "figure": "Anti hello turn and inside",
+    "start": 785,
+    "duration": 13,
+    "end": 798,
+    "durationSource": "next-start",
+    "id": "fig-41",
+    "index": 41
+  },
+  {
+    "figure": "Anti hello and inside repated (Möbius)",
+    "start": 798,
+    "duration": 22,
+    "end": 820,
+    "durationSource": "next-start",
+    "id": "fig-42",
+    "index": 42
+  },
+  {
+    "figure": "Archery",
+    "start": 820,
+    "duration": 26,
+    "end": 846,
+    "durationSource": "next-start",
+    "id": "fig-43",
+    "index": 43
+  },
+  {
+    "figure": "Arhery with more inside turns",
+    "start": 846,
+    "duration": 9,
+    "end": 855,
+    "durationSource": "next-start",
+    "id": "fig-44",
+    "index": 44
+  },
+  {
+    "figure": "Crazy sugar tuck",
+    "start": 855,
+    "duration": 15,
+    "end": 870,
+    "durationSource": "next-start",
+    "id": "fig-45",
+    "index": 45
+  },
+  {
+    "figure": "Double outside turn",
+    "start": 870,
+    "duration": 17,
+    "end": 887,
+    "durationSource": "next-start",
+    "id": "fig-46",
+    "index": 46
+  },
+  {
+    "figure": "Back double outside turn",
+    "start": 887,
+    "duration": 21,
+    "end": 908,
+    "durationSource": "next-start",
+    "id": "fig-47",
+    "index": 47
+  },
+  {
+    "figure": "Cross hands cut off wip (huss)",
+    "start": 908,
+    "duration": 7,
+    "end": 915,
+    "durationSource": "next-start",
+    "id": "fig-48",
+    "index": 48
+  },
+  {
+    "figure": "Cross hands cut off wip (pőcc)",
+    "start": 915,
+    "duration": 10,
+    "end": 925,
+    "durationSource": "next-start",
+    "id": "fig-49",
+    "index": 49
+  },
+  {
+    "figure": "Tuck turn tandem",
+    "start": 925,
+    "duration": 28,
+    "end": 953,
+    "durationSource": "next-start",
+    "id": "fig-50",
+    "index": 50
+  },
+  {
+    "figure": "Wip behind the back (change hands)",
+    "start": 953,
+    "duration": 21,
+    "end": 974,
+    "durationSource": "next-start",
+    "id": "fig-51",
+    "index": 51
+  },
+  {
+    "figure": "Pop turn",
+    "start": 974,
+    "duration": 46,
+    "end": 1020,
+    "durationSource": "next-start",
+    "id": "fig-52",
+    "index": 52
+  },
+  {
+    "figure": "Country",
+    "start": 1020,
+    "duration": 15,
+    "end": 1035,
+    "durationSource": "next-start",
+    "id": "fig-53",
+    "index": 53
+  },
+  {
+    "figure": "Country two steps",
+    "start": 1035,
+    "duration": 21,
+    "end": 1056,
+    "durationSource": "next-start",
+    "id": "fig-54",
+    "index": 54
+  },
+  {
+    "figure": "Fold",
+    "start": 1056,
+    "duration": 8,
+    "end": 1064,
+    "durationSource": "next-start",
+    "id": "fig-55",
+    "index": 55
+  },
+  {
+    "figure": "Two hand left side fold",
+    "start": 1064,
+    "duration": 11,
+    "end": 1075,
+    "durationSource": "next-start",
+    "id": "fig-56",
+    "index": 56
+  },
+  {
+    "figure": "Two hand left side fold lábdobással",
+    "start": 1075,
+    "duration": 17,
+    "end": 1092,
+    "durationSource": "next-start",
+    "id": "fig-57",
+    "index": 57
+  },
+  {
+    "figure": "Half spinner",
+    "start": 1092,
+    "duration": 28,
+    "end": 1120,
+    "durationSource": "next-start",
+    "id": "fig-58",
+    "index": 58
+  },
+  {
+    "figure": "Open tandem",
+    "start": 1120,
+    "duration": 8,
+    "end": 1128,
+    "durationSource": "next-start",
+    "id": "fig-59",
+    "index": 59
+  },
+  {
+    "figure": "OPen wip with back outside turn (hip hop)",
+    "start": 1128,
+    "duration": 26,
+    "end": 1154,
+    "durationSource": "next-start",
+    "id": "fig-60",
+    "index": 60
+  },
+  {
+    "figure": "Change direction - sugar push",
+    "start": 1154,
+    "duration": 4,
+    "end": 1158,
+    "durationSource": "next-start",
+    "id": "fig-61",
+    "index": 61
+  },
+  {
+    "figure": "Change direction - tuck turn",
+    "start": 1158,
+    "duration": 7,
+    "end": 1165,
+    "durationSource": "next-start",
+    "id": "fig-62",
+    "index": 62
+  },
+  {
+    "figure": "Change direction - wip",
+    "start": 1165,
+    "duration": 17,
+    "end": 1182,
+    "durationSource": "next-start",
+    "id": "fig-63",
+    "index": 63
+  },
+  {
+    "figure": "Direct titanic",
+    "start": 1182,
+    "duration": 11,
+    "end": 1193,
+    "durationSource": "next-start",
+    "id": "fig-64",
+    "index": 64
+  },
+  {
+    "figure": "Catching tuck turn",
+    "start": 1193,
+    "duration": 29,
+    "end": 1222,
+    "durationSource": "next-start",
+    "id": "fig-65",
+    "index": 65
+  },
+  {
+    "figure": "Lazy sugar könyökforgatással",
+    "start": 1222,
+    "duration": 32,
+    "end": 1254,
+    "durationSource": "next-start",
+    "id": "fig-66",
+    "index": 66
+  },
+  {
+    "figure": "Left side pass woman choice",
+    "start": 1254,
+    "duration": 30,
+    "end": 1284,
+    "durationSource": "next-start",
+    "id": "fig-67",
+    "index": 67
+  },
+  {
+    "figure": "Top spinner",
+    "start": 1284,
+    "duration": 22,
+    "end": 1306,
+    "durationSource": "next-start",
+    "id": "fig-68",
+    "index": 68
+  },
+  {
+    "figure": "Rocket wip with ocho side change",
+    "start": 1306,
+    "duration": 50,
+    "end": 1356,
+    "durationSource": "next-start",
+    "id": "fig-69",
+    "index": 69
+  },
+  {
+    "figure": "Open wip with flying around",
+    "start": 1356,
+    "duration": 12,
+    "end": 1368,
+    "durationSource": "next-start",
+    "id": "fig-70",
+    "index": 70
+  },
+  {
+    "figure": "Stuck tuck turn",
+    "start": 1368,
+    "duration": 11,
+    "end": 1379,
+    "durationSource": "next-start",
+    "id": "fig-71",
+    "index": 71
+  },
+  {
+    "figure": "Back to back with rainbow",
+    "start": 1379,
+    "duration": 13,
+    "end": 1392,
+    "durationSource": "next-start",
+    "id": "fig-72",
+    "index": 72
+  },
+  {
+    "figure": "Back to back with backflip",
+    "start": 1392,
+    "duration": 10,
+    "end": 1402,
+    "durationSource": "next-start",
+    "id": "fig-73",
+    "index": 73
+  },
+  {
+    "figure": "Back wip with cigarette",
+    "start": 1402,
+    "duration": 10,
+    "end": 1412,
+    "durationSource": "next-start",
+    "id": "fig-74",
+    "index": 74
+  },
+  {
+    "figure": "Double sugar push",
+    "start": 1412,
+    "duration": 17,
+    "end": 1429,
+    "durationSource": "next-start",
+    "id": "fig-75",
+    "index": 75
+  },
+  {
+    "figure": "Stopped roll in and bend",
+    "start": 1429,
+    "duration": 12,
+    "end": 1441,
+    "durationSource": "next-start",
+    "id": "fig-76",
+    "index": 76
+  },
+  {
+    "figure": "Hammer lock and shoulder break",
+    "start": 1441,
+    "duration": 15,
+    "end": 1456,
+    "durationSource": "next-start",
+    "id": "fig-77",
+    "index": 77
+  },
+  {
+    "figure": "2ns starter step",
+    "start": 1456,
+    "duration": 9,
+    "end": 1465,
+    "durationSource": "next-start",
+    "id": "fig-78",
+    "index": 78
+  },
+  {
+    "figure": "Hammer lock with woman show (clock play)",
+    "start": 1465,
+    "duration": 30,
+    "end": 1495,
+    "durationSource": "next-start",
+    "id": "fig-79",
+    "index": 79
+  },
+  {
+    "figure": "Inside from titanic",
+    "start": 1495,
+    "duration": 34,
+    "end": 1529,
+    "durationSource": "next-start",
+    "id": "fig-80",
+    "index": 80
+  },
+  {
+    "figure": "Derékfogás előrelépés",
+    "start": 1529,
+    "duration": 10,
+    "end": 1539,
+    "durationSource": "next-start",
+    "id": "fig-81",
+    "index": 81
+  },
+  {
+    "figure": "Derékfogás előrelépés aztán a lány is",
+    "start": 1539,
+    "duration": 21,
+    "end": 1560,
+    "durationSource": "next-start",
+    "id": "fig-82",
+    "index": 82
+  },
+  {
+    "figure": "Inside döntés",
+    "start": 1560,
+    "duration": 16,
+    "end": 1576,
+    "durationSource": "next-start",
+    "id": "fig-83",
+    "index": 83
+  },
+  {
+    "figure": "Inside döntés a lány kar alatt átbújik",
+    "start": 1576,
+    "duration": 17,
+    "end": 1593,
+    "durationSource": "next-start",
+    "id": "fig-84",
+    "index": 84
+  },
+  {
+    "figure": "Tuck turn döntés oldalra",
+    "start": 1593,
+    "duration": 14,
+    "end": 1607,
+    "durationSource": "next-start",
+    "id": "fig-85",
+    "index": 85
+  },
+  {
+    "figure": "Tuck turn döntés hátra",
+    "start": 1607,
+    "duration": 18,
+    "end": 1625,
+    "durationSource": "next-start",
+    "id": "fig-86",
+    "index": 86
+  },
+  {
+    "figure": "Balimba (Left inside basket wip)",
+    "start": 1625,
+    "duration": 8,
+    "end": 1633,
+    "durationSource": "next-start",
+    "id": "fig-87",
+    "index": 87
+  },
+  {
+    "figure": "Hamimba (hammer lock inside basket)",
+    "start": 1633,
+    "duration": 12,
+    "end": 1645,
+    "durationSource": "next-start",
+    "id": "fig-88",
+    "index": 88
+  },
+  {
+    "figure": "Wip with man ronde",
+    "start": 1645,
+    "duration": 18,
+    "end": 1663,
+    "durationSource": "next-start",
+    "id": "fig-89",
+    "index": 89
+  },
+  {
+    "figure": "Wip with woman round turn",
+    "start": 1663,
+    "duration": null,
+    "end": null,
+    "durationSource": "none",
+    "id": "fig-90",
+    "index": 90
+  }
+];
+
+const player = document.getElementById("player");
+const list = document.getElementById("list");
+const search = document.getElementById("search");
+const counter = document.getElementById("counter");
+const currentTitle = document.getElementById("currentTitle");
+const currentStart = document.getElementById("currentStart");
+const currentDuration = document.getElementById("currentDuration");
+const currentEnd = document.getElementById("currentEnd");
+const replayBtn = document.getElementById("replayBtn");
+const youtubeBtn = document.getElementById("youtubeBtn");
+const copyBtn = document.getElementById("copyBtn");
+const envNotice = document.getElementById("envNotice");
+const iframeHelp = document.getElementById("iframeHelp");
+const refreshBtn = document.getElementById("refreshBtn");
+const topRefreshBtn = document.getElementById("topRefreshBtn");
+const syncStatus = document.getElementById("syncStatus");
+
+let figures = cloneFigures(FALLBACK_FIGURES);
+let activeIndex = 0;
+let filteredFigures = figures;
+let isRefreshing = false;
+let autoRefreshHandle = null;
+
+function cloneFigures(items) {
+  return items.map(item => ({ ...item }));
+}
+
+function formatTime(seconds) {
+  if (seconds === null || seconds === undefined || Number.isNaN(Number(seconds))) return "–";
+  seconds = Math.max(0, Math.floor(Number(seconds)));
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  return h > 0
+    ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+    : `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function pageOrigin() {
+  return location.protocol === "http:" || location.protocol === "https:" ? location.origin : "";
+}
+
+function embedUrl(item, autoplay = true) {
+  const params = new URLSearchParams({
+    rel: "0",
+    playsinline: "1",
+    start: String(item.start)
+  });
+  if (autoplay) params.set("autoplay", "1");
+  if (item.end !== null && item.end !== undefined) params.set("end", String(item.end));
+  const origin = pageOrigin();
+  if (origin) params.set("origin", origin);
+  return `https://www.youtube.com/embed/${VIDEO_ID}?${params.toString()}`;
+}
+
+function publicUrl(item) {
+  const params = new URLSearchParams({ v: VIDEO_ID, t: `${item.start}s` });
+  return `https://www.youtube.com/watch?${params.toString()}`;
+}
+
+function sameFigure(a, b) {
+  return !!a && !!b && a.figure === b.figure && Number(a.start) === Number(b.start);
+}
+
+function updateNowPlaying(item, options = {}) {
+  const { loadPlayer = true, autoplay = true, updateHash = true } = options;
+  if (!item) return;
+  if (loadPlayer) player.src = embedUrl(item, autoplay);
+  youtubeBtn.href = publicUrl(item);
+  currentTitle.textContent = `${item.index}. ${item.figure}`;
+  currentStart.textContent = `Start: ${item.start} mp (${formatTime(item.start)})`;
+  currentDuration.textContent = item.duration !== null && item.duration !== undefined
+    ? `Duration: ${item.duration} mp${item.durationSource === "next-start" ? " (következő Start-ig)" : ""}`
+    : "Duration: nincs megadva";
+  currentEnd.textContent = item.end !== null && item.end !== undefined
+    ? `End: ${item.end} mp (${formatTime(item.end)})`
+    : "End: nincs megadva";
+  document.querySelectorAll(".figure-button").forEach(btn => btn.classList.toggle("active", Number(btn.dataset.index) === activeIndex));
+  if (updateHash) history.replaceState(null, "", `#figure=${item.index}`);
+}
+
+function setActiveByIndex(index, autoplay = true, updateHash = true) {
+  const item = figures[index] || figures[0];
+  activeIndex = Math.max(0, figures.indexOf(item));
+  updateNowPlaying(item, { loadPlayer: true, autoplay, updateHash });
+}
+
+function filterFigures() {
+  const q = search.value.trim().toLowerCase();
+  filteredFigures = figures.filter(item => item.figure.toLowerCase().includes(q) || String(item.start).includes(q));
+  return filteredFigures;
+}
+
+function renderList(items = filterFigures()) {
+  list.innerHTML = "";
+  counter.textContent = `${figures.length} figure`;
+  if (!items.length) {
+    list.innerHTML = '<div class="empty">Nincs találat.</div>';
+    return;
+  }
+  const fragment = document.createDocumentFragment();
+  items.forEach(item => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "figure-button";
+    btn.dataset.index = String(figures.indexOf(item));
+    btn.innerHTML = `
+      <span class="num">${item.index}.</span>
+      <span class="fig-title">${escapeHtml(item.figure)}</span>
+      <span class="time">${formatTime(item.start)}</span>
+    `;
+    btn.addEventListener("click", () => setActiveByIndex(Number(btn.dataset.index), true));
+    fragment.appendChild(btn);
+  });
+  list.appendChild(fragment);
+  document.querySelectorAll(".figure-button").forEach(btn => btn.classList.toggle("active", Number(btn.dataset.index) === activeIndex));
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>'"]/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#039;", '"': "&quot;"
+  }[char]));
+}
+
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let value = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i];
+    const next = text[i + 1];
+
+    if (inQuotes) {
+      if (char === '"' && next === '"') {
+        value += '"';
+        i += 1;
+      } else if (char === '"') {
+        inQuotes = false;
+      } else {
+        value += char;
+      }
+      continue;
+    }
+
+    if (char === '"') {
+      inQuotes = true;
+    } else if (char === ',') {
+      row.push(value);
+      value = "";
+    } else if (char === '\n') {
+      row.push(value.replace(/\r$/, ""));
+      rows.push(row);
+      row = [];
+      value = "";
+    } else {
+      value += char;
+    }
+  }
+
+  row.push(value.replace(/\r$/, ""));
+  if (row.length > 1 || row[0] !== "") rows.push(row);
+  return rows;
+}
+
+function normalizeHeader(value) {
+  return String(value || "").trim().toLowerCase();
+}
+
+function parseSeconds(value) {
+  if (value === null || value === undefined) return null;
+  const raw = String(value).trim();
+  if (!raw) return null;
+
+  if (raw.includes(":")) {
+    const parts = raw.split(":").map(part => Number(part.replace(",", ".")));
+    if (parts.some(part => !Number.isFinite(part))) return null;
+    if (parts.length === 2) return Math.round(parts[0] * 60 + parts[1]);
+    if (parts.length === 3) return Math.round(parts[0] * 3600 + parts[1] * 60 + parts[2]);
+    return null;
+  }
+
+  const normalized = raw.replace(",", ".");
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? Math.max(0, Math.round(parsed)) : null;
+}
+
+function buildFiguresFromRows(rows) {
+  const headerIndex = rows.findIndex(row => {
+    const normalized = row.map(normalizeHeader);
+    return normalized.includes("figure") && normalized.includes("start");
+  });
+
+  if (headerIndex < 0) {
+    throw new Error("Nem található Figure / Start fejléc a Sheetben.");
+  }
+
+  const headers = rows[headerIndex].map(normalizeHeader);
+  const figureCol = headers.indexOf("figure");
+  const startCol = headers.indexOf("start");
+  const durationCol = headers.indexOf("duration");
+
+  if (figureCol < 0 || startCol < 0) {
+    throw new Error("A Figure és Start oszlop kötelező.");
+  }
+
+  const rawItems = [];
+  rows.slice(headerIndex + 1).forEach(row => {
+    const figure = String(row[figureCol] || "").trim();
+    const start = parseSeconds(row[startCol]);
+    const duration = durationCol >= 0 ? parseSeconds(row[durationCol]) : null;
+    if (!figure || start === null) return;
+    rawItems.push({ figure, start, rawDuration: duration });
+  });
+
+  if (!rawItems.length) {
+    throw new Error("Nem találtam érvényes Figure + Start sorokat.");
+  }
+
+  return rawItems.map((item, index) => {
+    const next = rawItems[index + 1];
+    let duration = item.rawDuration;
+    let end = duration !== null ? item.start + duration : null;
+    let durationSource = duration !== null ? "sheet" : "none";
+
+    if (duration === null && next && Number(next.start) > Number(item.start)) {
+      duration = Number(next.start) - Number(item.start);
+      end = Number(next.start);
+      durationSource = "next-start";
+    }
+
+    return {
+      figure: item.figure,
+      start: item.start,
+      duration,
+      end,
+      durationSource,
+      id: `fig-${index + 1}`,
+      index: index + 1
+    };
+  });
+}
+
+function sheetCsvUrl() {
+  const params = new URLSearchParams({
+    tqx: "out:csv",
+    sheet: SHEET_NAME,
+    _: String(Date.now())
+  });
+  return `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?${params.toString()}`;
+}
+
+async function fetchSheetFigures() {
+  const response = await fetch(sheetCsvUrl(), { cache: "no-store" });
+  if (!response.ok) throw new Error(`Google Sheet válasz: HTTP ${response.status}`);
+  const text = await response.text();
+  if (/^\s*<!doctype html/i.test(text) || /^\s*<html/i.test(text)) {
+    throw new Error("A Sheet nem CSV-t adott vissza. Ellenőrizd a megosztást: Anyone with the link / Viewer.");
+  }
+  const rows = parseCsv(text);
+  return buildFiguresFromRows(rows);
+}
+
+function setRefreshButtons(disabled) {
+  refreshBtn.disabled = disabled;
+  topRefreshBtn.disabled = disabled;
+  refreshBtn.textContent = disabled ? "Frissítés…" : "Frissítés";
+  topRefreshBtn.textContent = disabled ? "Frissítés…" : "Lista frissítése";
+}
+
+function setStatus(message, type = "") {
+  syncStatus.textContent = message;
+  syncStatus.className = `sync-status${type ? ` ${type}` : ""}`;
+}
+
+function findEquivalentIndex(items, previous, fallbackIndex) {
+  if (previous) {
+    const exact = items.findIndex(item => sameFigure(item, previous));
+    if (exact >= 0) return exact;
+    const sameStart = items.findIndex(item => Number(item.start) === Number(previous.start));
+    if (sameStart >= 0) return sameStart;
+  }
+  return Math.min(Math.max(0, fallbackIndex), Math.max(0, items.length - 1));
+}
+
+async function refreshFromSheet(manual = false) {
+  if (isRefreshing) return;
+  isRefreshing = true;
+  setRefreshButtons(true);
+  setStatus(manual ? "Kézi frissítés folyamatban…" : "Google Sheet frissítése folyamatban…", "loading");
+
+  const previousActive = figures[activeIndex];
+  const previousIndex = activeIndex;
+
+  try {
+    const updatedFigures = await fetchSheetFigures();
+    figures = updatedFigures;
+    activeIndex = findEquivalentIndex(figures, previousActive, previousIndex);
+    renderList(filterFigures());
+
+    const newActive = figures[activeIndex];
+    const shouldReloadPlayer = !sameFigure(previousActive, newActive);
+    updateNowPlaying(newActive, { loadPlayer: shouldReloadPlayer, autoplay: false, updateHash: false });
+
+    const now = new Date().toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    setStatus(`Google Sheetből frissítve: ${figures.length} figure. Utolsó frissítés: ${now}.`, "success");
+  } catch (error) {
+    if (!figures.length) figures = cloneFigures(FALLBACK_FIGURES);
+    renderList(filterFigures());
+    updateNowPlaying(figures[activeIndex] || figures[0], { loadPlayer: false, updateHash: false });
+    setStatus(`Nem sikerült a Google Sheet frissítése, a tartalék lista maradt használatban. ${error.message}`, "error");
+  } finally {
+    isRefreshing = false;
+    setRefreshButtons(false);
+  }
+}
+
+function initialIndexFromHash() {
+  const match = location.hash.match(/figure=(\d+)/);
+  if (!match) return 0;
+  const number = Number(match[1]);
+  const found = figures.findIndex(item => item.index === number);
+  return found >= 0 ? found : 0;
+}
+
+search.addEventListener("input", () => renderList(filterFigures()));
+refreshBtn.addEventListener("click", () => refreshFromSheet(true));
+topRefreshBtn.addEventListener("click", () => refreshFromSheet(true));
+
+replayBtn.addEventListener("click", () => setActiveByIndex(activeIndex, true, false));
+
+copyBtn.addEventListener("click", async () => {
+  const item = figures[activeIndex];
+  const url = publicUrl(item);
+  try {
+    await navigator.clipboard.writeText(url);
+    copyBtn.textContent = "Link másolva";
+    setTimeout(() => copyBtn.textContent = "Közvetlen link másolása", 1600);
+  } catch (err) {
+    window.prompt("Közvetlen YouTube-link:", url);
+  }
+});
+
+if (location.protocol === "file:") {
+  envNotice.style.display = "block";
+  iframeHelp.style.display = "block";
+}
+
+renderList(figures);
+setActiveByIndex(initialIndexFromHash(), false, false);
+refreshFromSheet(false);
+autoRefreshHandle = window.setInterval(() => refreshFromSheet(false), AUTO_REFRESH_MS);
+</script>
+</body>
+</html>
